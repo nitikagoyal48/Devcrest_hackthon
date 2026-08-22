@@ -1,0 +1,629 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeMate Offline — Your Coding Buddy With Personality</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0b0e14; --bg-panel: #10141c; --bg-editor: #0d1017; --bg-raised: #161b24;
+    --line: #232b38; --text: #dfe6f0; --text-dim: #7c8798; --text-faint: #4d5666;
+    --mono: 'JetBrains Mono', monospace; --sans: 'Inter', sans-serif;
+    --accent: #5B8DEF; --accent-dim: #5B8DEF33; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  body{ background: var(--bg); color: var(--text); font-family: var(--sans); height: 100vh; overflow: hidden; display:flex; flex-direction:column; }
+
+  header{ display:flex; align-items:center; gap: 18px; padding: 10px 16px; background: var(--bg-panel); border-bottom: 1px solid var(--line); flex-shrink:0; }
+  .brand{ display:flex; align-items:center; gap:8px; font-family: var(--mono); font-weight:700; font-size: 15px; white-space:nowrap; }
+  .brand .dot{ width:9px; height:9px; border-radius:50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); transition: background .3s, box-shadow .3s; }
+  .brand small{ color: var(--text-faint); font-weight:500; font-size:11px; margin-left:2px;}
+  .offline-badge{ font-family: var(--mono); font-size:10.5px; color:#4CAF7D; background:#4CAF7D22; border:1px solid #4CAF7D55; padding:3px 8px; border-radius:20px; }
+
+  .tabs{ display:flex; gap:2px; overflow-x:auto; flex:1; scrollbar-width: thin; }
+  .tab{ font-family: var(--mono); font-size: 12.5px; color: var(--text-dim); background: transparent; border: 1px solid transparent; border-bottom: none; padding: 7px 14px 6px; border-radius: 8px 8px 0 0; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:6px; transition: all .15s; position:relative; top:1px; }
+  .tab:hover{ color: var(--text); background: var(--bg-raised); }
+  .tab.active{ color: var(--tab-accent, var(--accent)); background: var(--bg-editor); border-color: var(--line); border-bottom: 1px solid var(--bg-editor); }
+  .tab .modified{ width:6px; height:6px; border-radius:50%; background: currentColor; opacity:.5;}
+
+  .memory-btn{ font-family: var(--mono); font-size: 11.5px; color: var(--text-dim); background: var(--bg-raised); border: 1px solid var(--line); padding: 7px 12px; border-radius: 7px; cursor:pointer; display:flex; align-items:center; gap:6px; flex-shrink:0; }
+  .memory-btn:hover{ color: var(--text); border-color: var(--accent); }
+  .memory-btn .count{ background: var(--accent-dim); color: var(--accent); border-radius: 20px; padding: 1px 6px; font-size:10px; font-weight:700;}
+
+  main{ flex:1; display:flex; min-height:0; }
+
+  .editor-pane{ width: 42%; min-width: 320px; display:flex; flex-direction:column; background: var(--bg-editor); border-right: 1px solid var(--line); }
+  .editor-toolbar{ display:flex; align-items:center; gap:10px; padding: 9px 12px; border-bottom: 1px solid var(--line); flex-shrink:0; }
+  select#langSelect{ background: var(--bg-raised); color: var(--text); border: 1px solid var(--line); font-family: var(--mono); font-size: 12px; padding: 5px 8px; border-radius: 6px; outline:none; }
+  .editor-toolbar .fname{ font-family: var(--mono); font-size: 12px; color: var(--text-faint); margin-left:auto; }
+
+  .code-wrap{ flex:1; display:flex; min-height:0; position:relative; }
+  #lineNumbers{ font-family: var(--mono); font-size: 13px; line-height: 20px; color: var(--text-faint); text-align:right; padding: 12px 8px 12px 0; user-select:none; background: var(--bg-editor); overflow:hidden; white-space:pre; }
+  #codeInput{ flex:1; background: var(--bg-editor); color: var(--text); border:none; outline:none; resize:none; font-family: var(--mono); font-size: 13px; line-height: 20px; padding: 12px 12px 12px 4px; tab-size: 2; }
+  #codeInput::placeholder{ color: var(--text-faint); }
+
+  .action-row{ display:flex; flex-wrap:wrap; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--bg-panel); flex-shrink:0; }
+  .action-btn{ font-family: var(--sans); font-size: 12.5px; font-weight:600; color: var(--text); background: var(--bg-raised); border: 1px solid var(--line); padding: 7px 12px; border-radius: 7px; cursor:pointer; display:flex; align-items:center; gap:6px; transition: transform .1s, border-color .15s; }
+  .action-btn:hover{ border-color: var(--tab-accent, var(--accent)); }
+  .action-btn:active{ transform: scale(.97); }
+  .action-btn.primary{ background: var(--tab-accent, var(--accent)); color:#0b0e14; border-color:transparent; }
+
+  .error-field{ margin: 0 12px 10px; }
+  .error-field textarea{ width:100%; background: var(--bg-raised); border: 1px solid var(--line); color: var(--text); font-family: var(--mono); font-size: 12px; padding: 8px 10px; border-radius: 7px; resize: vertical; min-height: 44px; outline:none; }
+  .error-field textarea:focus{ border-color: var(--tab-accent, var(--accent)); }
+  .error-field label{ font-size: 11px; color: var(--text-faint); font-family: var(--mono); display:block; margin-bottom: 5px; }
+
+  .chat-pane{ flex:1; display:flex; flex-direction:column; min-width: 320px; background: var(--bg); }
+  .persona-strip{ display:flex; align-items:center; gap:12px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-shrink:0; }
+  .avatar{ width:38px; height:38px; border-radius: 10px; display:flex; align-items:center; justify-content:center; font-size:19px; background: var(--tab-accent, var(--accent)); box-shadow: 0 0 0 1px var(--line), 0 4px 14px -4px var(--tab-accent, var(--accent)); flex-shrink:0; }
+  .persona-meta .name{ font-weight:700; font-size:14.5px; }
+  .persona-meta .role{ font-size:11.5px; color: var(--text-dim); font-family: var(--mono); }
+  .clear-btn{ margin-left:auto; background:none; border: 1px solid var(--line); color: var(--text-faint); font-size: 11px; font-family: var(--mono); padding: 6px 10px; border-radius: 6px; cursor:pointer; }
+  .clear-btn:hover{ color: var(--text-dim); border-color: var(--text-faint);}
+
+  .messages{ flex:1; overflow-y:auto; padding: 18px; display:flex; flex-direction:column; gap: 14px; }
+  .msg{ max-width: 86%; display:flex; flex-direction:column; gap:4px; animation: rise .25s ease; }
+  @keyframes rise{ from{ opacity:0; transform: translateY(6px);} to{opacity:1; transform:none;} }
+  .msg.user{ align-self:flex-end; align-items:flex-end; }
+  .msg.bot{ align-self:flex-start; }
+  .bubble{ padding: 10px 13px; border-radius: 12px; font-size: 13.5px; line-height:1.55; white-space: pre-wrap; word-break: break-word; }
+  .msg.user .bubble{ background: var(--tab-accent, var(--accent)); color:#0b0e14; font-weight:500; border-bottom-right-radius:3px;}
+  .msg.bot .bubble{ background: var(--bg-panel); border:1px solid var(--line); border-bottom-left-radius:3px;}
+  .bubble code{ background:#00000055; padding:1px 5px; border-radius:4px; font-family: var(--mono); font-size:.92em;}
+  .bubble pre{ background:#00000066; padding:10px 12px; border-radius:8px; overflow-x:auto; margin: 6px 0; font-family: var(--mono); font-size:12px; line-height:1.5;}
+  .bubble pre code{ background:none; padding:0; }
+
+  .typing{ display:flex; gap:4px; padding: 12px 14px; align-self:flex-start; background: var(--bg-panel); border:1px solid var(--line); border-radius:12px; border-bottom-left-radius:3px; }
+  .typing span{ width:6px; height:6px; border-radius:50%; background: var(--text-faint); animation: bounce 1.1s infinite; }
+  .typing span:nth-child(2){ animation-delay:.15s;} .typing span:nth-child(3){ animation-delay:.3s;}
+  @keyframes bounce{ 0%,60%,100%{transform:translateY(0); opacity:.4;} 30%{transform:translateY(-4px); opacity:1;} }
+
+  .composer{ display:flex; gap:8px; padding: 12px 16px 16px; border-top: 1px solid var(--line); flex-shrink:0; }
+  #chatInput{ flex:1; background: var(--bg-panel); border: 1px solid var(--line); color: var(--text); font-family: var(--sans); font-size: 13.5px; padding: 11px 14px; border-radius: 9px; outline:none; resize:none; max-height: 100px; }
+  #chatInput:focus{ border-color: var(--tab-accent, var(--accent)); }
+  #sendBtn{ background: var(--tab-accent, var(--accent)); border:none; color:#0b0e14; font-weight:700; font-size: 13px; padding: 0 18px; border-radius:9px; cursor:pointer; flex-shrink:0; }
+  #sendBtn:disabled{ opacity:.5; cursor:not-allowed; }
+
+  .drawer-backdrop{ position:fixed; inset:0; background:#00000088; display:none; z-index:20; }
+  .drawer-backdrop.open{ display:block; }
+  .drawer{ position:fixed; top:0; right:-360px; width:340px; height:100vh; background: var(--bg-panel); border-left:1px solid var(--line); z-index:21; transition: right .25s ease; display:flex; flex-direction:column; }
+  .drawer.open{ right:0; }
+  .drawer-head{ padding: 16px 18px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; }
+  .drawer-head h3{ margin:0; font-size:14px; font-family: var(--mono); }
+  .drawer-head button{ background:none; border:none; color: var(--text-faint); font-size:18px; cursor:pointer; }
+  .drawer-body{ flex:1; overflow-y:auto; padding: 14px 18px; display:flex; flex-direction:column; gap:10px; }
+  .drawer-body .hint{ color: var(--text-faint); font-size:12.5px; line-height:1.6; }
+  .mem-item{ background: var(--bg-raised); border:1px solid var(--line); border-radius:8px; padding: 10px 12px; font-size:12.5px; line-height:1.5; position:relative; }
+  .mem-item .del{ position:absolute; top:6px; right:8px; background:none; border:none; color: var(--text-faint); cursor:pointer; font-size:13px; }
+  .mem-item .del:hover{ color:#E5484D; }
+
+  ::-webkit-scrollbar{ width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb{ background: var(--line); border-radius:8px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+
+  @media (max-width: 760px){
+    main{ flex-direction:column; }
+    .editor-pane{ width:100%; height:38%; border-right:none; border-bottom:1px solid var(--line); }
+    .chat-pane{ min-width:unset; }
+  }
+
+  /* ---------- Team credit ribbon ---------- */
+  body{ padding-right: 26px; }
+  .team-ribbon{
+    position:fixed; top:0; right:0; width:26px; height:100vh;
+    background: var(--bg-panel); border-left:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; z-index:30;
+  }
+  .team-ribbon:hover{ background: var(--bg-raised); }
+  .team-ribbon span{
+    writing-mode: vertical-rl; text-orientation:mixed; transform: rotate(180deg);
+    font-family: var(--mono); font-size:11px; letter-spacing:2.5px; font-weight:600;
+    color: var(--text-dim); white-space:nowrap;
+  }
+  .team-popover{
+    position:fixed; top:14px; right:34px; width:230px;
+    background: var(--bg-panel); border:1px solid var(--line); border-radius:10px;
+    padding:16px 18px; z-index:31; display:none; box-shadow:0 14px 34px -10px #000000cc;
+  }
+  .team-popover.open{ display:block; }
+  .team-popover .event{ font-family: var(--mono); font-size:11px; color: var(--accent); letter-spacing:.5px; margin-bottom:2px;}
+  .team-popover .team-num{ font-family: var(--mono); font-size:10.5px; color: var(--text-faint); margin-bottom:12px;}
+  .team-popover .proj{ font-size:13px; font-weight:700; margin-bottom:12px; line-height:1.4; }
+  .team-popover .member{ font-size:12.5px; margin-bottom:8px; display:flex; flex-direction:column; gap:1px;}
+  .team-popover .member b{ font-weight:600; }
+  .team-popover .member small{ color: var(--text-faint); font-family: var(--mono); font-size:10.5px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="dot" id="brandDot"></span>CodeMate<small>ai coding companion</small></div>
+  <span class="offline-badge">⚡ offline · no API key needed</span>
+  <div class="tabs" id="tabs"></div>
+  <button class="memory-btn" id="memBtn">🧠 memory <span class="count" id="memCount">0</span></button>
+</header>
+
+<main>
+  <section class="editor-pane">
+    <div class="editor-toolbar">
+      <select id="langSelect">
+        <option>JavaScript</option><option>TypeScript</option><option>Python</option>
+        <option>Java</option><option>C++</option><option>C#</option><option>Go</option>
+        <option>Rust</option><option>SQL</option><option>HTML/CSS</option><option>Other</option>
+      </select>
+      <span class="fname" id="fname">snippet.js</span>
+    </div>
+    <div class="code-wrap">
+      <div id="lineNumbers">1</div>
+      <textarea id="codeInput" spellcheck="false" placeholder="// Paste code here...
+function reverseString(str) {
+  return str.split('').reverse.join('');
+}
+
+function findMax(arr) {
+  let max;
+  for (let i = 0; i <= arr.length; i++) {
+    if (arr[i] > max) max = arr[i];
+  }
+  return max;
+}
+
+async function getUser(id) {
+  const res = fetch('/api/users/' + id);
+  return res.json();
+}"></textarea>
+    </div>
+    <div class="error-field">
+      <label>Error / stack trace (optional, used for "Explain error")</label>
+      <textarea id="errorInput" rows="2" placeholder="TypeError: str.reverse is not a function..."></textarea>
+    </div>
+    <div class="action-row">
+      <button class="action-btn primary" id="btnReview">🔍 Review code</button>
+      <button class="action-btn" id="btnExplain">🐛 Explain error</button>
+      <button class="action-btn" id="btnImprove">✨ Suggest improvements</button>
+    </div>
+  </section>
+
+  <section class="chat-pane">
+    <div class="persona-strip">
+      <div class="avatar" id="avatar">👨‍💻</div>
+      <div class="persona-meta">
+        <div class="name" id="personaName">Senior Developer</div>
+        <div class="role" id="personaRole">// calm, pragmatic, ships production code</div>
+      </div>
+      <button class="clear-btn" id="clearBtn">clear session</button>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="composer">
+      <textarea id="chatInput" rows="1" placeholder="Ask your coding buddy anything..."></textarea>
+      <button id="sendBtn">Send</button>
+    </div>
+  </section>
+</main>
+
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h3>🧠 Long-term memory</h3>
+    <button id="drawerClose">✕</button>
+  </div>
+  <div class="drawer-body" id="memList">
+    <div class="hint">CodeMate remembers patterns it's noticed about your code — recurring issues, your main language — across sessions on this browser. Nothing yet.</div>
+  </div>
+</div>
+
+<div class="team-ribbon" id="teamRibbon"><span>DEVCREST HACKATHON · TEAM 14</span></div>
+<div class="team-popover" id="teamPopover">
+  <div class="event">DEVCREST BUILDATHON '26</div>
+  <div class="team-num">TEAM 14</div>
+  <div class="proj">Coding Buddy with Personality</div>
+  <div class="member"><b>Nitika</b><small>Team Lead</small></div>
+  <div class="member"><b>Chandni Kumari</b><small>Team Member</small></div>
+  <div class="member"><b>Jaswanth Rao</b><small>Team Member</small></div>
+</div>
+
+<script>
+(function(){
+
+  // ---------------- Personas ----------------
+  const PERSONAS = {
+    senior: { id:'senior', label:'senior_dev.js', name:'Senior Developer', avatar:'👨‍💻', accent:'#5B8DEF', role:'// calm, pragmatic, ships production code',
+      greeting:"Hey, I'm your senior dev. Drop your code in the left panel and I'll tell you straight — what's solid, what'll bite you in prod, and how I'd ship it.",
+      opener:["Alright, let's look at this properly.","Here's my honest read on it.","Okay, walking through this line by line."],
+      closer:["Fix the top issue first, the rest can wait.","Ship it once that's sorted — the rest is polish.","None of this is scary, just tighten it up."] },
+    strict: { id:'strict', label:'strict_reviewer.js', name:'Strict Reviewer', avatar:'🧐', accent:'#E5484D', role:'// terse, nitpicky, zero tolerance for sloppy code',
+      greeting:"Strict reviewer here. I will find every issue — naming, edge cases, style, complexity. Paste your code. I am not here to make you feel good, I'm here to make your code correct.",
+      opener:["Reviewing now. Don't take it personally.","Findings below. In order of severity.","Let's go — nothing gets a pass here."],
+      closer:["Fix #1 before anything else touches this.","This does not merge until the top item is resolved.","Come back when the list is empty."] },
+    mentor: { id:'mentor', label:'friendly_mentor.js', name:'Friendly Mentor', avatar:'🌱', accent:'#4CAF7D', role:'// patient, encouraging, teaches the "why"',
+      greeting:"Hi! I'm here to help you actually understand your code, not just fix it. No question is too basic — let's figure this out together, one step at a time.",
+      opener:["Nice, let's take a look together!","Good starting point — let's build on it.","No worries, this is a really common thing to run into."],
+      closer:["You're closer than you think — try that first fix and see how it feels.","This is exactly the kind of bug that teaches you a lot. Nice one.","Ping me once you've tried it, happy to look again!"] },
+    interviewer: { id:'interviewer', label:'interviewer.js', name:'Interviewer', avatar:'🎯', accent:'#9B6FEF', role:'// probing questions, evaluates your reasoning',
+      greeting:"Let's treat this like a technical interview. Show me your code and I'll probe your reasoning — time complexity, edge cases, trade-offs. Justify your choices.",
+      opener:["Okay, walk me through your approach here.","Let's evaluate this like a real interview round.","Interesting approach — let's stress-test it."],
+      closer:["Quick follow-up: what's the time complexity of this as written?","Would this hold up against a malformed or empty input?","Solid attempt overall — address the flagged points and this is close to interview-ready."] },
+    comic: { id:'comic', label:'comic_relief.js', name:'Comic-Relief Dev', avatar:'🤡', accent:'#F5A623', role:'// jokes around, but the code advice is still solid',
+      greeting:"Ayy, what bug are we squashing today? Fair warning: I will make at least one bad pun per bug fix. The advice is still 100% legit though, I promise.",
+      opener:["Ooh, spicy code. Let's dig in.","Alright, let's debug this like it owes us money.","Popcorn's ready, let's see what we've got 🍿"],
+      closer:["Fix that first bug and the rest fall like dominoes.","Ship it after that fix — your future self will thank you (and so will prod).","That's all folks! Fix #1 and you're golden."] }
+  };
+
+  const LANG_EXT = {JavaScript:'js',TypeScript:'ts',Python:'py',Java:'java','C++':'cpp','C#':'cs',Go:'go',Rust:'rs',SQL:'sql','HTML/CSS':'html',Other:'txt'};
+
+  // ---------------- Local static-analysis engine (no API needed) ----------------
+  function analyzeCode(code, lang){
+    const findings = [];
+    const lines = code.split('\n');
+
+    const add = (severity, title, detail, lineNum) => findings.push({severity, title, detail, lineNum});
+
+    lines.forEach((line, idx) => {
+      const n = idx + 1;
+      const trimmed = line.trim();
+
+      // .reverse. / .method. without call parens (common JS/TS slip)
+      if (/\.\w+\.(join|split|map|filter|reduce|reverse|sort|trim|toLowerCase|toUpperCase)\(/.test(trimmed) === false &&
+          /\.(reverse|trim|sort)\.\w/.test(trimmed)) {
+        add('critical', 'Missing parentheses on a method call', `Line ${n}: this reads like a property access, not a function call — likely missing "()" after the method name.`, n);
+      }
+
+      // off-by-one: i <= arr.length in a for loop
+      if (/for\s*\([^)]*<=\s*\w+\.length/.test(trimmed)) {
+        add('critical', 'Off-by-one array bounds', `Line ${n}: using "<= .length" in a loop condition reads one index past the end of the array — should be "<".`, n);
+      }
+
+      // uninitialized accumulator used in comparison
+      if (/let\s+(max|min|best|result)\s*;/.test(trimmed)) {
+        add('high', 'Uninitialized accumulator variable', `Line ${n}: this variable starts as "undefined", so the first comparison against it will behave unpredictably.`, n);
+      }
+
+      // fetch without await inside async function context
+      if (/=\s*fetch\(/.test(trimmed) && !/await\s+fetch/.test(trimmed)) {
+        add('critical', 'Missing "await" on an async call', `Line ${n}: fetch() returns a Promise — without "await" you get the Promise object instead of the response.`, n);
+      }
+
+      // == instead of ===
+      if (/[^=!]==[^=]/.test(trimmed) && lang !== 'Python') {
+        add('medium', 'Loose equality ("==")', `Line ${n}: "==" triggers type coercion and can produce surprising results — prefer "===".`, n);
+      }
+
+      // var usage
+      if (/^\s*var\s+/.test(line)) {
+        add('low', 'Legacy "var" declaration', `Line ${n}: "var" is function-scoped and hoists in ways that cause bugs — "let" or "const" is safer.`, n);
+      }
+
+      // console.log left in
+      if (/console\.log\(/.test(trimmed)) {
+        add('low', 'Debug logging left in place', `Line ${n}: a console.log() is still here — fine while developing, but worth removing or gating before shipping.`, n);
+      }
+
+      // hardcoded secret-looking values
+      if (/(password|secret|api[_-]?key)\s*=\s*['"][^'"]+['"]/i.test(trimmed)) {
+        add('critical', 'Possible hardcoded credential', `Line ${n}: this looks like a secret value hardcoded directly in source — move it to an environment variable.`, n);
+      }
+
+      // string concatenation into what looks like a query
+      if (/(SELECT|INSERT|UPDATE|DELETE).*\+/i.test(trimmed)) {
+        add('critical', 'Possible SQL injection risk', `Line ${n}: building a query with string concatenation is unsafe if any part comes from user input — use parameterized queries.`, n);
+      }
+
+      // empty catch block
+      if (/catch\s*\([^)]*\)\s*{\s*}/.test(trimmed)) {
+        add('medium', 'Empty catch block', `Line ${n}: swallowing an error silently makes failures invisible — at minimum log it.`, n);
+      }
+    });
+
+    // function length heuristic
+    const funcBlocks = code.split(/function\s+\w+\s*\(|=>\s*{/).length - 1;
+    if (lines.length > 40 && funcBlocks <= 2) {
+      add('medium', 'Long function, low decomposition', `This file is ${lines.length} lines with only a couple of function boundaries — consider splitting into smaller, named pieces.`);
+    }
+
+    // no error handling anywhere in an async-heavy file
+    if (/async /.test(code) && !/try\s*{/.test(code) && !/\.catch\(/.test(code)) {
+      add('medium', 'No error handling around async code', `There's async logic here but no try/catch or .catch() anywhere — a rejected promise will go unhandled.`);
+    }
+
+    if (findings.length === 0) {
+      add('none', 'Nothing structurally wrong found', `The local checker didn't flag any of its known patterns — that covers common slip-ups, not full correctness, so still worth a careful read.`);
+    }
+
+    return findings;
+  }
+
+  const SEVERITY_ORDER = {critical:0, high:1, medium:2, low:3, none:4};
+  const SEVERITY_LABEL = {critical:'🔴 Critical', high:'🟠 High', medium:'🟡 Medium', low:'🔵 Minor', none:'✅ Clean'};
+
+  function formatFindings(findings, personaId, mode){
+    const p = PERSONAS[personaId];
+    const sorted = [...findings].sort((a,b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+    const opener = pick(p.opener);
+    const closer = pick(p.closer);
+
+    let body = '';
+    if (personaId === 'strict') {
+      body = sorted.map((f,i) => `${i+1}. **${f.title}**${f.lineNum ? ` (line ${f.lineNum})` : ''} — ${f.detail}`).join('\n');
+    } else if (personaId === 'mentor') {
+      body = sorted.map((f,i) => `**${i+1}. ${f.title}**${f.lineNum ? ` — around line ${f.lineNum}` : ''}\n${f.detail} ${severityMentorNote(f.severity)}`).join('\n\n');
+    } else if (personaId === 'interviewer') {
+      body = sorted.map((f,i) => `**${i+1}. ${SEVERITY_LABEL[f.severity]} — ${f.title}**${f.lineNum ? ` (line ${f.lineNum})` : ''}\n${f.detail}`).join('\n\n');
+    } else if (personaId === 'comic') {
+      body = sorted.map((f,i) => `**${i+1}. ${f.title}** ${comicTag(f.severity)}${f.lineNum ? ` — line ${f.lineNum}` : ''}\n${f.detail}`).join('\n\n');
+    } else {
+      body = sorted.map((f,i) => `**${i+1}. [${SEVERITY_LABEL[f.severity]}] ${f.title}**${f.lineNum ? ` (line ${f.lineNum})` : ''}\n${f.detail}`).join('\n\n');
+    }
+
+    return `${opener}\n\n${body}\n\n${closer}`;
+  }
+
+  function severityMentorNote(sev){
+    if(sev==='critical') return "This one's worth fixing before anything else — but it's a really common mistake, don't stress about it.";
+    if(sev==='high') return "This can cause confusing bugs down the line, good catch opportunity.";
+    if(sev==='medium') return "Not urgent, but worth tidying up.";
+    if(sev==='low') return "Totally minor, just a nice-to-have.";
+    return "";
+  }
+  function comicTag(sev){
+    if(sev==='critical') return '🚨';
+    if(sev==='high') return '⚠️';
+    if(sev==='medium') return '🤔';
+    if(sev==='low') return '🧹';
+    return '🎉';
+  }
+  function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+  function explainErrorLocally(errorText, findings, personaId){
+    const p = PERSONAS[personaId];
+    let matched = null;
+    if (/reverse is not a function/i.test(errorText)) {
+      matched = findings.find(f => /parentheses/i.test(f.title));
+    } else if (/undefined is not|cannot read propert/i.test(errorText)) {
+      matched = findings.find(f => /Uninitialized|bounds/i.test(f.title));
+    } else if (/is not a promise|\.then is not a function/i.test(errorText)) {
+      matched = findings.find(f => /await/i.test(f.title));
+    }
+    if (!matched && findings.length) matched = findings[0];
+
+    const base = matched
+      ? `That error traces back to **${matched.title}**${matched.lineNum ? ` on line ${matched.lineNum}` : ''}. ${matched.detail}`
+      : `I couldn't tie that exact message to a specific pattern in this snippet, but here's what I found scanning the code overall.`;
+
+    return `${pick(p.opener)}\n\n${base}\n\n${pick(p.closer)}`;
+  }
+
+  // ---------------- State ----------------
+  let state = { currentPersona: 'senior', memory: [], chats: {} };
+  Object.keys(PERSONAS).forEach(id => state.chats[id] = []);
+
+  const el = id => document.getElementById(id);
+  const messagesEl = el('messages');
+  const tabsEl = el('tabs');
+
+  const STORE_KEY = 'codemate-offline-state-v1';
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(STORE_KEY);
+      if(raw){
+        const saved = JSON.parse(raw);
+        if(saved.memory) state.memory = saved.memory;
+        if(saved.chats) state.chats = Object.assign(state.chats, saved.chats);
+      }
+    }catch(e){ console.error('Could not load saved state', e); }
+  }
+  function saveState(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify({memory: state.memory, chats: state.chats})); }
+    catch(e){ console.error('Storage error', e); }
+  }
+
+  function renderTabs(){
+    tabsEl.innerHTML = '';
+    Object.values(PERSONAS).forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'tab' + (p.id === state.currentPersona ? ' active' : '');
+      btn.style.setProperty('--tab-accent', p.accent);
+      btn.innerHTML = `<span class="modified"></span>${p.label}`;
+      btn.onclick = () => switchPersona(p.id);
+      tabsEl.appendChild(btn);
+    });
+  }
+
+  function switchPersona(id){
+    state.currentPersona = id;
+    const p = PERSONAS[id];
+    document.documentElement.style.setProperty('--tab-accent', p.accent);
+    el('avatar').textContent = p.avatar;
+    el('personaName').textContent = p.name;
+    el('personaRole').textContent = p.role;
+    el('brandDot').style.background = p.accent;
+    el('brandDot').style.boxShadow = `0 0 8px ${p.accent}`;
+    renderTabs();
+    renderMessages();
+  }
+
+  function mdLite(text){
+    text = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    text = text.replace(/```(\w*)\n([\s\S]*?)```/g, (m, lang, code) => `<pre><code>${code}</code></pre>`);
+    text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+    text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    return text;
+  }
+
+  function renderMessages(){
+    messagesEl.innerHTML = '';
+    const list = state.chats[state.currentPersona];
+    if(list.length === 0){ appendBubble('bot', PERSONAS[state.currentPersona].greeting, false); }
+    else { list.forEach(m => appendBubble(m.role, m.text, false)); }
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function appendBubble(role, text, scroll=true){
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + (role === 'user' ? 'user' : 'bot');
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = mdLite(text);
+    wrap.appendChild(bubble);
+    messagesEl.appendChild(wrap);
+    if(scroll) messagesEl.scrollTop = messagesEl.scrollHeight;
+    return wrap;
+  }
+
+  function showTyping(){
+    const t = document.createElement('div');
+    t.className = 'typing'; t.id = 'typingIndicator';
+    t.innerHTML = '<span></span><span></span><span></span>';
+    messagesEl.appendChild(t);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+  function hideTyping(){ const t = el('typingIndicator'); if(t) t.remove(); }
+
+  function renderMemory(){
+    el('memCount').textContent = state.memory.length;
+    const list = el('memList');
+    if(state.memory.length === 0){
+      list.innerHTML = '<div class="hint">CodeMate remembers patterns it\'s noticed about your code — recurring issues, your main language — across sessions on this browser. Nothing yet.</div>';
+      return;
+    }
+    list.innerHTML = '';
+    state.memory.forEach((mem, i) => {
+      const item = document.createElement('div');
+      item.className = 'mem-item';
+      item.innerHTML = `${mem.replace(/&/g,'&amp;').replace(/</g,'&lt;')}<button class="del" data-i="${i}">✕</button>`;
+      list.appendChild(item);
+    });
+    list.querySelectorAll('.del').forEach(btn => {
+      btn.onclick = () => { state.memory.splice(parseInt(btn.dataset.i), 1); renderMemory(); saveState(); };
+    });
+  }
+
+  function addMemory(note){
+    if(note && !state.memory.includes(note)){ state.memory.push(note); renderMemory(); saveState(); }
+  }
+
+  el('memBtn').onclick = () => { el('drawer').classList.add('open'); el('drawerBackdrop').classList.add('open'); };
+  el('drawerClose').onclick = closeDrawer;
+  el('drawerBackdrop').onclick = closeDrawer;
+  function closeDrawer(){ el('drawer').classList.remove('open'); el('drawerBackdrop').classList.remove('open'); }
+
+  el('clearBtn').onclick = () => { state.chats[state.currentPersona] = []; renderMessages(); saveState(); };
+
+  const codeInput = el('codeInput');
+  const lineNumbers = el('lineNumbers');
+  function syncLineNumbers(){
+    const lines = codeInput.value.split('\n').length;
+    let out = ''; for(let i=1;i<=lines;i++) out += i + '\n';
+    lineNumbers.textContent = out;
+    lineNumbers.scrollTop = codeInput.scrollTop;
+  }
+  codeInput.addEventListener('input', syncLineNumbers);
+  codeInput.addEventListener('scroll', () => lineNumbers.scrollTop = codeInput.scrollTop);
+  syncLineNumbers();
+
+  el('langSelect').addEventListener('change', e => {
+    el('fname').textContent = 'snippet.' + (LANG_EXT[e.target.value] || 'txt');
+  });
+
+  function simulateThinking(cb){
+    showTyping();
+    el('sendBtn').disabled = true;
+    setTimeout(() => {
+      hideTyping();
+      cb();
+      el('sendBtn').disabled = false;
+    }, 500 + Math.random()*500);
+  }
+
+  function pushAndRender(role, text){
+    state.chats[state.currentPersona].push({role, text});
+    appendBubble(role, text);
+    saveState();
+  }
+
+  function currentLang(){ return el('langSelect').value; }
+  function requireCode(){
+    const code = codeInput.value.trim();
+    if(!code){ el('chatInput').placeholder = "Paste some code in the editor first →"; codeInput.focus(); return null; }
+    return code;
+  }
+
+  el('btnReview').onclick = () => {
+    const code = requireCode(); if(!code) return;
+    pushAndRender('user', `Please review this ${currentLang()} code.`);
+    simulateThinking(() => {
+      const findings = analyzeCode(code, currentLang());
+      pushAndRender('bot', formatFindings(findings, state.currentPersona, 'review'));
+      addMemory(`Working mostly in ${currentLang()}.`);
+      const critical = findings.filter(f => f.severity === 'critical');
+      if(critical.length) addMemory(`Has previously hit: ${critical[0].title.toLowerCase()}.`);
+    });
+  };
+
+  el('btnExplain').onclick = () => {
+    const code = requireCode(); if(!code) return;
+    const errText = el('errorInput').value.trim();
+    pushAndRender('user', errText ? `Can you explain this error and how to fix it?\n${errText}` : `Something seems wrong with this code — can you spot the bug?`);
+    simulateThinking(() => {
+      const findings = analyzeCode(code, currentLang());
+      pushAndRender('bot', explainErrorLocally(errText, findings, state.currentPersona));
+    });
+  };
+
+  el('btnImprove').onclick = () => {
+    const code = requireCode(); if(!code) return;
+    pushAndRender('user', `Any suggestions to improve this ${currentLang()} code?`);
+    simulateThinking(() => {
+      const findings = analyzeCode(code, currentLang()).filter(f => f.severity !== 'critical' && f.severity !== 'none');
+      if(findings.length === 0){
+        pushAndRender('bot', `${pick(PERSONAS[state.currentPersona].opener)}\n\nHonestly, structurally this looks fine — nothing glaring beyond what a first pass would catch. Nice work.`);
+      } else {
+        pushAndRender('bot', formatFindings(findings, state.currentPersona, 'improve'));
+      }
+    });
+  };
+
+  el('sendBtn').onclick = () => {
+    const val = el('chatInput').value.trim();
+    if(!val) return;
+    el('chatInput').value = '';
+    pushAndRender('user', val);
+    simulateThinking(() => {
+      const p = PERSONAS[state.currentPersona];
+      const code = codeInput.value.trim();
+      let reply;
+      if(code){
+        reply = `${pick(p.opener)}\n\nThis offline mode answers based on structural checks rather than open conversation — hit **Review code**, **Explain error**, or **Suggest improvements** above and I'll dig into what's actually in your editor.`;
+      } else {
+        reply = `${pick(p.opener)}\n\nPaste some code in the left panel first, then use one of the buttons below the editor — that's what I can actually analyze in offline mode.`;
+      }
+      pushAndRender('bot', reply);
+    });
+  };
+  el('chatInput').addEventListener('keydown', e => {
+    if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); el('sendBtn').click(); }
+  });
+
+  (function init(){
+    loadState();
+    document.documentElement.style.setProperty('--tab-accent', PERSONAS[state.currentPersona].accent);
+    renderTabs();
+    switchPersona(state.currentPersona);
+    renderMemory();
+  })();
+
+  el('teamRibbon').onclick = () => el('teamPopover').classList.toggle('open');
+  document.addEventListener('click', (e) => {
+    if(!el('teamRibbon').contains(e.target) && !el('teamPopover').contains(e.target)){
+      el('teamPopover').classList.remove('open');
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
